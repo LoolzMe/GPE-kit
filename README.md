@@ -8,7 +8,13 @@ Overleaf project files are [here](https://www.overleaf.com/read/gqzmzzdczbyb#5b8
 
 The project includes Jupyter notebooks for interactive development and analysis:
 
-- `simulated_anneling/GL_Jax.ipynb`: A notebook implementing the Ginzburg-Landau equation solver using JAX for automatic differentiation and optimization. This notebook contains the implementation of simulated annealing algorithm for finding ground state solutions. It also contains residue calculation (substition into GL equation) in order to access the correctness of the solution.
+- `simulated_anneling/GL_Jax.ipynb`: A notebook implementing the Ginzburg-Landau equation solver using JAX for automatic differentiation and optimization. This notebook contains the implementation of simulated annealing algorithm for finding ground state solutions. It also contains residue calculation (substition into GL equation) in order to access the correctness of the solution. (<mark>DEPRECATED</mark>)
+
+- `gl_solver/GL_Jax.ipynb`: A notebook implementing both simulated annealing and ITP for Ginzburg-Landau equation (functional) using JAX. Contains residue calculation, 3D model of isosurfaces as output and calculation of vortices in those solutions.
+
+- `gl_solver/GL_Jax_Analysis.ipynb`: A notebook consisting of tools used for analysis of the obtained solutions.
+
+- `gpe_solver/GPE_Jax.ipynb`: A notebook implementing solver for Gross-Pitaevskii-Poisson system of equations, currently without BH influence.
 
 To run the notebooks:
 1. Ensure you have Jupyter installed (`pip install jupyter`)
