@@ -6,9 +6,13 @@ import jax.numpy as jnp
 import matplotlib.pyplot as plt
 import numpy as np
 
-from gpe_kit.diagnostics.metrics import diagnose, radial_profile
+from gpe_kit.diagnostics.metrics import (
+    calc_energy_and_mu_fd,
+    diagnose,
+    radial_profile,
+)
 from gpe_kit.grid import RegularizedGrid3D
-from gpe_kit.initial_states import warm_start_state
+from gpe_kit.initial_states import create_initial_state, warm_start_state
 
 
 def run_verification_S0(solver_3d, state_3d_final, params, r_max_check=6.0):
@@ -237,3 +241,187 @@ def run_convergence(
     plt.savefig("convergence_profiles.png", dpi=150, bbox_inches="tight")
     plt.show()
     return results, r_axis
+
+
+def run_threshold_continuation(
+    vortex_state_ref,
+    param_space,
+    M_DM_Msun=1.0e6,
+    N_0=100.0,
+    boost_ref=700.0,
+    boost_list=(700.0, 675.0, 650.0, 625.0),
+    N_grid=129,
+    box_size=3.5,
+    cfl_safety_factor=0.10,
+    sphere_warmup_steps=4000,
+    continuation_steps=1000,
+    log_every=200,
+    fixed_r_cutoff=True,
+):
+    """Estimate the vortex transition by backward-continuing sphere and vortex states."""
+    from gpe_kit.solvers import HardCoreBHSolver
+
+    if boost_ref == 0:
+        raise ValueError("boost_ref must be nonzero")
+    boosts_sorted = sorted((float(boost) for boost in boost_list), reverse=True)
+    if not boosts_sorted:
+        raise ValueError("boost_list must contain at least one continuation point")
+
+    grid = RegularizedGrid3D(N_grid, box_size)
+    dt = cfl_safety_factor * (2.0 / 3.0) * (grid.dx**2)
+    params_ref = param_space.get_dimensionless_params(
+        M_DM_Msun=M_DM_Msun,
+        N_0=N_0,
+        spin_boost=boost_ref,
+    )
+    solver_ref = HardCoreBHSolver(grid, params_ref)
+    r_cutoff_ref = solver_ref.R_cutoff
+
+    if (
+        tuple(vortex_state_ref[0].shape) != tuple(grid.R.shape)
+        or tuple(vortex_state_ref[1].shape) != tuple(grid.R.shape)
+    ):
+        raise ValueError(
+            f"vortex_state_ref must have two arrays with shape {tuple(grid.R.shape)}"
+        )
+
+    print("\n=== Step A: Converging the vortex-free sphere reference ===")
+    sphere_state = create_initial_state(
+        grid, solver_ref, k_charge=0, noise_amp=0.0
+    )
+    sphere_state, _ = solver_ref.evolve_itp(
+        sphere_state,
+        dt=dt,
+        n_steps=sphere_warmup_steps,
+        log_every=log_every,
+        N_target=N_0,
+        reinject_noise_steps=(),
+        noise_amp=0.0,
+    )
+
+    def evaluate_state(state, solver):
+        psi, phi_dm = state
+        return calc_energy_and_mu_fd(
+            psi,
+            phi_dm,
+            solver.V_BH_static,
+            solver.Omega_field,
+            grid.X,
+            grid.Y,
+            grid.dx,
+            solver.horizon_mask,
+        )
+
+    _, E_s0, *_ = evaluate_state(sphere_state, solver_ref)
+    (
+        _,
+        E_v0,
+        E_kin_v0,
+        E_bh_v0,
+        E_g_v0,
+        E_i_v0,
+        E_rot_v0,
+    ) = evaluate_state(vortex_state_ref, solver_ref)
+    E_s0 = float(E_s0)
+    E_v0 = float(E_v0)
+    E_rot_v0 = float(E_rot_v0)
+    E_nonrot_v0 = float(E_kin_v0 + E_bh_v0 + E_g_v0 + E_i_v0)
+    dE_core_penalty = E_nonrot_v0 - E_s0
+    boost_c_hf = float(
+        boost_ref * (dE_core_penalty / max(abs(E_rot_v0), 1e-12))
+    )
+
+    print("\n=== Step B: Hellmann-Feynman estimate at the reference boost ===")
+    print(
+        f"{'E_sphere':>16} {'E_vortex':>16} {'E_rot':>16} "
+        f"{'dE_core_penalty':>20} {'dE_net':>16} {'boost_c_hf':>16}"
+    )
+    print(
+        f"{E_s0:16.6e} {E_v0:16.6e} {E_rot_v0:16.6e} "
+        f"{dE_core_penalty:20.6e} {E_v0 - E_s0:16.6e} {boost_c_hf:16.6f}"
+    )
+
+    results = {
+        "boost": [],
+        "Omega": [],
+        "E_sphere": [],
+        "E_vortex": [],
+        "dE_net": [],
+        "E_rot_vortex": [],
+        "mu_sphere": [],
+        "mu_vortex": [],
+        "boost_ref": float(boost_ref),
+        "Omega_ref": float(params_ref["Omega"]),
+        "E_s_ref": E_s0,
+        "E_v_ref": E_v0,
+        "E_rot_ref": E_rot_v0,
+        "dE_core_penalty": dE_core_penalty,
+        "boost_c_hf": boost_c_hf,
+        "r_cutoff_ref": float(r_cutoff_ref),
+    }
+
+    curr_vortex = vortex_state_ref
+    curr_sphere = sphere_state
+    print("\n=== Step C: Backward continuation through the two valleys ===")
+    for boost in boosts_sorted:
+        params_b = param_space.get_dimensionless_params(
+            M_DM_Msun=M_DM_Msun,
+            N_0=N_0,
+            spin_boost=boost,
+        )
+        solver_b = HardCoreBHSolver(grid, params_b)
+        if fixed_r_cutoff:
+            solver_b.R_cutoff = r_cutoff_ref
+            solver_b.horizon_mask = jnp.where(
+                grid.R < r_cutoff_ref, 0.0, 1.0
+            )
+            solver_b.V_BH_static = solver_b._compute_hardcore_potential()
+            solver_b.Omega_field = solver_b._compute_hardcore_omega()
+
+        print(f"\n--- Continuation at boost {boost:.6f} ---")
+        if abs(boost - boost_ref) > 1e-6 and continuation_steps > 0:
+            continuation_options = {
+                "dt": dt,
+                "n_steps": continuation_steps,
+                "log_every": log_every,
+                "N_target": N_0,
+                "reinject_noise_steps": (),
+                "noise_amp": 0.0,
+            }
+            curr_vortex, _ = solver_b.evolve_itp(
+                curr_vortex, **continuation_options
+            )
+            curr_sphere, _ = solver_b.evolve_itp(
+                curr_sphere, **continuation_options
+            )
+
+        mu_sphere, E_sphere, *_ = evaluate_state(curr_sphere, solver_b)
+        (
+            mu_vortex,
+            E_vortex,
+            _,
+            _,
+            _,
+            _,
+            E_rot_vortex,
+        ) = evaluate_state(curr_vortex, solver_b)
+        results["boost"].append(boost)
+        results["Omega"].append(float(params_b["Omega"]))
+        results["E_sphere"].append(float(E_sphere))
+        results["E_vortex"].append(float(E_vortex))
+        results["dE_net"].append(float(E_vortex - E_sphere))
+        results["E_rot_vortex"].append(float(E_rot_vortex))
+        results["mu_sphere"].append(float(mu_sphere))
+        results["mu_vortex"].append(float(mu_vortex))
+
+    if len(boosts_sorted) >= 2:
+        slope, intercept = np.polyfit(results["boost"], results["dE_net"], 1)
+        if np.isfinite(slope) and abs(slope) > 1e-12:
+            boost_c_fit = float(-intercept / slope)
+        else:
+            boost_c_fit = boost_c_hf
+    else:
+        boost_c_fit = boost_c_hf
+    results["boost_c_fit"] = boost_c_fit
+    print(f"\nEstimated critical spin boost: {boost_c_fit:.6f}")
+    return results

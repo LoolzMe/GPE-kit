@@ -4,6 +4,7 @@ from .slices_2d import (
     plot_convergence_history,
     plot_multi_angle_tomography,
     plot_state_diagnostics,
+    plot_threshold_crossing,
 )
 
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "plot_convergence_history",
     "plot_multi_angle_tomography",
     "render_isosurface_static_headless",
+    "plot_threshold_crossing",
 ]

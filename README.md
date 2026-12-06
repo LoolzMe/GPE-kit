@@ -41,18 +41,21 @@ GPE-kit/
 │   ├── initial_states/seeding.py      # N_0-normalized Gaussian + vortex seeding
 │   ├── diagnostics/
 │   │   ├── metrics.py                 # Energy functional, chemical potential (\mu), and PDE residuals
-│   │   └── verification.py            # 1D radial (\Omega=0) benchmark & 3D N-convergence harness
+│   │   └── verification.py            # Radial benchmark, N-convergence, and spin-threshold continuation
 │   ├── io/checkpoints.py              # Device-safe .npz state serialization
 │   └── vis/
-│       ├── slices_2d.py               # Equatorial cross-sections & multi-angle 2D tomography
+│       ├── slices_2d.py               # 2D diagnostics, tomography, and threshold-crossing plots
 │       └── isosurface_3d.py           # PyVista 3D isosurface rendering (.png and optional .html)
 │
 ├── notebooks/                         # Reproducible Jupyter Workflows
 │   ├── 01_GPP_BlackHole_3D_Models.ipynb
-│   └── 02_N0_Parameter_Sweep_and_Convergence.ipynb
+│   ├── 02_N0_Parameter_Sweep_and_Convergence.ipynb
+│   └── 02_Critical_Spin_Threshold_Finder.ipynb
 │
 └── archive/                           # Deprecated experiments and the unused micro-grid solver
 ```
+
+`02_Critical_Spin_Threshold_Finder.ipynb` loads a converged vortex checkpoint, continues sphere and vortex branches backward in spin, and estimates the energy-crossing threshold using the Hellmann-Feynman relation.
 
 ---
 
@@ -71,7 +74,7 @@ uv pip install -e .
 *(For CPU-only machines, run `uv sync` without `--extra gpu`).*
 
 ### 2. Exploring Parameter Space ($N_0$) & Generating 3D Models
-Open **`gpe_kit/notebooks/01_GPP_BlackHole_3D_Models.ipynb`** in VS Code or JupyterLab (`uv run jupyter lab`) and edit its configuration cell:
+Open **`notebooks/01_GPP_BlackHole_3D_Models.ipynb`** in VS Code or JupyterLab (`uv run jupyter lab`) and edit its configuration cell:
 
 ```python
 ULDM_NORM_N0          = 100.0

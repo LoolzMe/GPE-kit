@@ -190,3 +190,111 @@ def plot_multi_angle_tomography(psi_3d, grid, slice_angle_deg=20.0, save_path=No
     if show:
         plt.show()
     return fig_rho, fig_phase
+
+
+def plot_threshold_crossing(results, save_path=None, show=True):
+    """Plot sphere/vortex energies and the fitted critical-spin crossing."""
+    boosts = np.asarray(results["boost"], dtype=float)
+    if boosts.size == 0:
+        raise ValueError("results must contain at least one continuation point")
+    order = np.argsort(boosts)
+    boosts = boosts[order]
+    E_sphere = np.asarray(results["E_sphere"], dtype=float)[order]
+    E_vortex = np.asarray(results["E_vortex"], dtype=float)[order]
+    dE_net = np.asarray(results["dE_net"], dtype=float)[order]
+
+    boost_ref = float(results["boost_ref"])
+    boost_c_fit = float(results["boost_c_fit"])
+    E_s_ref = float(results["E_s_ref"])
+    E_v_ref = float(results["E_v_ref"])
+    E_rot_ref = float(results["E_rot_ref"])
+    slope_hf = E_rot_ref / boost_ref
+
+    x_min = min(float(boosts[0]), boost_ref, boost_c_fit)
+    x_max = max(float(boosts[-1]), boost_ref, boost_c_fit)
+    if x_min == x_max:
+        padding = max(abs(x_min) * 0.02, 1.0)
+        x_min -= padding
+        x_max += padding
+    b_grid = np.linspace(x_min, x_max, 200)
+    E_v_hf_line = E_v_ref + slope_hf * (b_grid - boost_ref)
+    dE_hf_line = (E_v_ref - E_s_ref) + slope_hf * (b_grid - boost_ref)
+
+    fig, (ax_energy, ax_delta) = plt.subplots(1, 2, figsize=(15, 5.5))
+
+    ax_energy.plot(
+        boosts,
+        E_sphere,
+        "ko-",
+        lw=2,
+        label=r"Valley 1: Sphere ($L_z=0$)",
+    )
+    ax_energy.plot(
+        boosts,
+        E_vortex,
+        "rs-",
+        lw=2,
+        label="Valley 2: Vortex-Loop State",
+    )
+    ax_energy.plot(
+        b_grid,
+        E_v_hf_line,
+        "r--",
+        lw=1.8,
+        label="Hellmann-Feynman tangent",
+    )
+    ax_energy.axvline(
+        boost_c_fit,
+        color="k",
+        ls=":",
+        label=rf"Fitted crossing ({boost_c_fit:.2f})",
+    )
+    ax_energy.set_title("Thermodynamic Energy Crossing — Two-Valley Picture")
+    ax_energy.set_xlabel("Spin boost")
+    ax_energy.set_ylabel("Thermodynamic energy")
+    ax_energy.grid(True, alpha=0.3)
+    ax_energy.legend()
+
+    threshold = np.clip(boost_c_fit, x_min, x_max)
+    ax_delta.axvspan(
+        x_min,
+        threshold,
+        color="gray",
+        alpha=0.12,
+        label=r"Vortex-Free Regime ($\Delta E>0$)",
+    )
+    ax_delta.axvspan(
+        threshold,
+        x_max,
+        color="red",
+        alpha=0.08,
+        label=r"Vortex-Nucleated Regime ($\Delta E<0$)",
+    )
+    ax_delta.plot(
+        boosts,
+        dE_net,
+        "bo-",
+        lw=2,
+        label=r"$\Delta E_{\rm net}$",
+    )
+    ax_delta.plot(
+        b_grid,
+        dE_hf_line,
+        "b--",
+        lw=1.8,
+        label="Hellmann-Feynman tangent",
+    )
+    ax_delta.axhline(0.0, color="k", lw=1, label=r"$\Delta E=0$")
+    ax_delta.axvline(boost_c_fit, color="k", ls=":")
+    ax_delta.set_title(r"Phase Transition Threshold $\Delta E=0$, Analogous to $H_{c1}$")
+    ax_delta.set_xlabel("Spin boost")
+    ax_delta.set_ylabel(r"$\Delta E_{\rm net}=E_{\rm vortex}-E_{\rm sphere}$")
+    ax_delta.grid(True, alpha=0.3)
+    ax_delta.legend()
+
+    fig.tight_layout()
+    if save_path:
+        fig.savefig(save_path, dpi=300, bbox_inches="tight")
+    if show:
+        plt.show()
+    return fig

@@ -4,7 +4,11 @@ from .metrics import (
     diagnose,
     radial_profile,
 )
-from .verification import run_convergence, run_verification_S0
+from .verification import (
+    run_convergence,
+    run_threshold_continuation,
+    run_verification_S0,
+)
 
 __all__ = [
     "BHGPEResidualCalculator",
@@ -13,4 +17,5 @@ __all__ = [
     "radial_profile",
     "run_verification_S0",
     "run_convergence",
+    "run_threshold_continuation",
 ]
