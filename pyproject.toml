@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gpe-kit"
+version = "0.1.0"
+description = "3D Gross-Pitaevskii-Poisson & Black Hole UBDM Solver in JAX"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "jax>=0.5.0",
+    "numpy>=1.26",
+    "astropy>=6.0",
+    "matplotlib>=3.8",
+    "pyvista[jupyter]>=0.43",
+    "ipykernel>=6.29",
+    "jupyterlab>=4.1",
+]
+
+[project.optional-dependencies]
+# Installs the NVIDIA CUDA 12 runtime, cuFFT, cuBLAS, and JAX GPU plugin directly from PyPI
+gpu = [
+    "jax[cuda12]>=0.5.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["gpe_kit"]
