@@ -9,7 +9,6 @@ import numpy as np
 from gpe_kit.diagnostics.metrics import diagnose, radial_profile
 from gpe_kit.grid import RegularizedGrid3D
 from gpe_kit.initial_states import warm_start_state
-from gpe_kit.solvers import HardCoreBHSolver
 
 
 def run_verification_S0(solver_3d, state_3d_final, params, r_max_check=6.0):
@@ -145,6 +144,7 @@ def run_convergence(
     itp_burn=300,
     match_physical_time=False,
 ):
+    from gpe_kit.solvers import HardCoreBHSolver
     """Warm-start, re-equilibrate, and compare diagnostics across grid sizes."""
     results = {}
     r_axis = np.linspace(0.0, L / 2.0, 120)
