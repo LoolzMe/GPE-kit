@@ -5,10 +5,29 @@ import jax.numpy as jnp
 import numpy as np
 
 
+def _rotational_operator_symmetric(psi, omega, grid_X, grid_Y, dx, horizon_mask):
+    dx_psi = (jnp.roll(psi, -1, axis=0) - jnp.roll(psi, 1, axis=0)) / (2.0 * dx)
+    dy_psi = (jnp.roll(psi, -1, axis=1) - jnp.roll(psi, 1, axis=1)) / (2.0 * dx)
+    term1 = omega * (grid_X * dy_psi - grid_Y * dx_psi)
+
+    omega_psi = omega * psi
+    dx_omega_psi = (
+        jnp.roll(omega_psi, -1, axis=0) - jnp.roll(omega_psi, 1, axis=0)
+    ) / (2.0 * dx)
+    dy_omega_psi = (
+        jnp.roll(omega_psi, -1, axis=1) - jnp.roll(omega_psi, 1, axis=1)
+    ) / (2.0 * dx)
+    term2 = grid_X * dy_omega_psi - grid_Y * dx_omega_psi
+
+    return -0.5j * (term1 + term2) * horizon_mask
+
+
 class BHGPEResidualCalculator:
     @staticmethod
     @partial(jax.jit, static_argnums=(6,))
-    def compute_residual(psi, phi_dm, phi_bh, omega, grid_X, grid_Y, dx, mu):
+    def compute_residual(
+        psi, phi_dm, phi_bh, omega, grid_X, grid_Y, dx, mu, horizon_mask=None
+    ):
         lap_psi = (
             jnp.roll(psi, 1, axis=0)
             + jnp.roll(psi, -1, axis=0)
@@ -18,12 +37,15 @@ class BHGPEResidualCalculator:
             + jnp.roll(psi, -1, axis=2)
             - 6.0 * psi
         ) / (dx**2)
+        if horizon_mask is not None:
+            lap_psi = lap_psi * horizon_mask
         T_psi = -0.5 * lap_psi
 
-        dx_psi = (jnp.roll(psi, -1, axis=0) - jnp.roll(psi, 1, axis=0)) / (2.0 * dx)
-        dy_psi = (jnp.roll(psi, -1, axis=1) - jnp.roll(psi, 1, axis=1)) / (2.0 * dx)
-        d_psi_dphi = grid_X * dy_psi - grid_Y * dx_psi
-        L_psi = 1j * omega * d_psi_dphi
+        if horizon_mask is None:
+            horizon_mask = jnp.ones_like(psi.real)
+        L_psi = _rotational_operator_symmetric(
+            psi, omega, grid_X, grid_Y, dx, horizon_mask
+        )
 
         rho = jnp.abs(psi) ** 2
         V_eff = phi_bh + phi_dm + rho
@@ -32,8 +54,13 @@ class BHGPEResidualCalculator:
         return residual, jnp.abs(residual)
 
 
-def calc_energy_and_mu_fd(psi, phi_dm, phi_bh, omega, grid_X, grid_Y, dx):
+def calc_energy_and_mu_fd(
+    psi, phi_dm, phi_bh, omega, grid_X, grid_Y, dx, horizon_mask=None
+):
     """Compute the finite-difference thermodynamic energy and chemical potential."""
+    if horizon_mask is None:
+        horizon_mask = jnp.ones_like(psi.real)
+
     lap_psi = (
         jnp.roll(psi, 1, axis=0)
         + jnp.roll(psi, -1, axis=0)
@@ -42,14 +69,13 @@ def calc_energy_and_mu_fd(psi, phi_dm, phi_bh, omega, grid_X, grid_Y, dx):
         + jnp.roll(psi, 1, axis=2)
         + jnp.roll(psi, -1, axis=2)
         - 6.0 * psi
-    ) / (dx**2)
+    ) / (dx**2) * horizon_mask
     T_psi = -0.5 * lap_psi
     E_kin = jnp.sum(jnp.real(jnp.conj(psi) * T_psi)) * dx**3
 
-    dx_psi = (jnp.roll(psi, -1, axis=0) - jnp.roll(psi, 1, axis=0)) / (2.0 * dx)
-    dy_psi = (jnp.roll(psi, -1, axis=1) - jnp.roll(psi, 1, axis=1)) / (2.0 * dx)
-    d_psi_dphi = grid_X * dy_psi - grid_Y * dx_psi
-    L_psi = 1j * omega * d_psi_dphi
+    L_psi = _rotational_operator_symmetric(
+        psi, omega, grid_X, grid_Y, dx, horizon_mask
+    )
     E_rot = jnp.sum(jnp.real(jnp.conj(psi) * L_psi)) * dx**3
 
     rho = jnp.abs(psi) ** 2
@@ -88,6 +114,7 @@ def diagnose(state, solver):
         grid.X,
         grid.Y,
         grid.dx,
+        solver.horizon_mask,
     )
     _, res_abs = BHGPEResidualCalculator.compute_residual(
         psi,
@@ -98,6 +125,7 @@ def diagnose(state, solver):
         grid.Y,
         grid.dx,
         mu,
+        solver.horizon_mask,
     )
     shell = (grid.R > solver.R_cutoff * 0.8) & (grid.R < solver.R_cutoff * 1.6)
     res_bulk = jnp.where(shell, 0.0, res_abs)

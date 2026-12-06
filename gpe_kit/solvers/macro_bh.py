@@ -53,19 +53,19 @@ class HardCoreBHSolver:
         gy_op = (jnp.roll(omega_psi, -1, axis=1) - jnp.roll(omega_psi, 1, axis=1)) / (2.0 * dx)
         term2 = self.grid.X * gy_op - self.grid.Y * gx_op
 
-        return -1j * 0.5 * (term1 + term2)
+        return -1j * 0.5 * (term1 + term2) * self.horizon_mask
 
     @partial(jax.jit, static_argnums=(0, 2, 3))
     def crank_nicolson_rotation_step(self, psi, dt, n_iter=8):
         omega_field = self.Omega_field
 
         def iteration_body(_, p_current):
-            return psi + 0.5 * dt * self.rotational_operator(
+            return psi + 0.5 * dt * self.rotational_operator_symmetric(
                 p_current, omega_field, self.grid.dx
             )
 
         psi_mid = jax.lax.fori_loop(0, n_iter, iteration_body, psi)
-        return psi + dt * self.rotational_operator(psi_mid, omega_field, self.grid.dx)
+        return psi + dt * self.rotational_operator_symmetric(psi_mid, omega_field, self.grid.dx)
 
     @partial(jax.jit, static_argnums=(0,))
     def laplacian_fd(self, psi):
@@ -78,7 +78,7 @@ class HardCoreBHSolver:
             + jnp.roll(psi, 1, axis=2)
             + jnp.roll(psi, -1, axis=2)
             - 6.0 * psi
-        ) / dx2
+        ) / dx2 * self.horizon_mask
 
     @partial(jax.jit, static_argnums=(0, 2, 3))
     def crank_nicolson_kinetic_step(self, psi, dt, n_iter=15):
@@ -239,11 +239,11 @@ class HardCoreBHSolver:
             psi_c, phi_c = state
             mu_v, E_tot, E_kin, E_bh, E_grav, E_int, E_rot = calc_energy_and_mu_fd(
                 psi_c, phi_c, self.V_BH_static, self.Omega_field,
-                self.grid.X, self.grid.Y, self.grid.dx,
+                self.grid.X, self.grid.Y, self.grid.dx, self.horizon_mask,
             )
             _, res_abs = BHGPEResidualCalculator.compute_residual(
                 psi_c, phi_c, self.V_BH_static, self.Omega_field,
-                self.grid.X, self.grid.Y, self.grid.dx, mu_v,
+                self.grid.X, self.grid.Y, self.grid.dx, mu_v, self.horizon_mask,
             )
 
             res_bulk = jnp.where(bulk_mask, res_abs, 0.0)

@@ -71,13 +71,21 @@ uv pip install -e .
 *(For CPU-only machines, run `uv sync` without `--extra gpu`).*
 
 ### 2. Exploring Parameter Space ($N_0$) & Generating 3D Models
-Open **`notebooks/01_GPP_BlackHole_3D_Models.ipynb`** in VS Code or JupyterLab (`uv run jupyter lab`) and edit the top parameter cell:
+Open **`notebooks/01_GPP_BlackHole_3D_Models.ipynb`** in VS Code or JupyterLab (`uv run jupyter lab`) and edit its configuration cell:
 
 ```python
-N_0        = 100.0     # Change N_0 to traverse the ULDM mass/self-interaction space
-M_DM_Msun  = 1e6       # Halo core mass (M_sun)
-m_b_eV     = 8e-18     # Boson mass (eV)
-M_BH_Msun  = 4.15e6    # Black hole mass (M_sun)
-spin_boost = 700.0     # 200.0 = Below vortex threshold (sphere) | 700.0 = Above threshold (vortex loops)
+ULDM_NORM_N0          = 100.0
+HALO_CORE_MASS_MSUN   = 1.0e6
+BOSON_MASS_EV         = 8.0e-18
+BH_MASS_MSUN          = 4.15e6
+KERR_SPIN_RATIO       = 0.99
+SUPERROTATION_BOOST   = 700.0
+
+SYMMETRY_NOISE_AMP    = 0.20
+ENABLE_SYMMETRY_NOISE = True
+LOAD_CHECKPOINT       = False
 ```
-Click **Run All** to compute the dimensionless parameters, evolve the 3D wavefunction via Imaginary-Time Propagation (ITP) or Real-Time Propagation (RTP), verify the PDE residual $|(H-\mu)\psi|$, and export the 3D PyVista isosurface model.
+
+Set `ENABLE_SYMMETRY_NOISE = False` to disable noise in both the initial state and the later ITP re-injection. `SYMMETRY_NOISE_AMP` controls its amplitude when enabled. Noise settings apply when starting a fresh run; set `LOAD_CHECKPOINT = True` to resume from the configured checkpoint instead.
+
+Run the notebook to compute the dimensionless parameters, evolve the 3D wavefunction with Imaginary-Time Propagation (ITP), verify the PDE residual $|(H-\mu)\psi|$, and export the 3D PyVista isosurface model.
