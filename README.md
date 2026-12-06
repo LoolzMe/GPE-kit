@@ -33,7 +33,7 @@ $$G = \frac{L R_S}{\lambda_c^2}, \qquad R_N = 2\left(\frac{R_S}{\lambda_c}\right
 ```text
 GPE-kit/
 ├── gpe_kit/                           # Core JAX Python Package (64-bit precision)
-│   ├── physics/parameters.py          # `GPP_ParameterSpace`: Maps (m_b, M_BH, M_DM, N_0) -> (G, RN, Omega)
+│   ├── physics/parameters.py          # `GPP_ParameterSpace`: Maps (m_b, M_BH, M_DM, N_0) -> (G, RN, Omega, N_0)
 │   ├── grid/mesh.py                   # `RegularizedGrid3D`: 3D Cartesian & spectral k-space mesh
 │   ├── solvers/
 │   │   ├── poisson.py                 # `MultigridPoissonSolver`: 3D V-cycle with quadrupole BCs
@@ -89,3 +89,5 @@ LOAD_CHECKPOINT       = False
 Set `ENABLE_SYMMETRY_NOISE = False` to disable noise in both the initial state and the later ITP re-injection. `SYMMETRY_NOISE_AMP` controls its amplitude when enabled. Noise settings apply when starting a fresh run; set `LOAD_CHECKPOINT = True` to resume from the configured checkpoint instead.
 
 Run the notebook to compute the dimensionless parameters, evolve the 3D wavefunction with Imaginary-Time Propagation (ITP), verify the PDE residual $|(H-\mu)\psi|$, and export the 3D PyVista isosurface model.
+
+A 20,000-step run takes approximately 30 minutes.
