@@ -71,7 +71,7 @@ uv pip install -e .
 *(For CPU-only machines, run `uv sync` without `--extra gpu`).*
 
 ### 2. Exploring Parameter Space ($N_0$) & Generating 3D Models
-Open **`notebooks/01_GPP_BlackHole_3D_Models.ipynb`** in VS Code or JupyterLab (`uv run jupyter lab`) and edit its configuration cell:
+Open **`gpe_kit/notebooks/01_GPP_BlackHole_3D_Models.ipynb`** in VS Code or JupyterLab (`uv run jupyter lab`) and edit its configuration cell:
 
 ```python
 ULDM_NORM_N0          = 100.0
