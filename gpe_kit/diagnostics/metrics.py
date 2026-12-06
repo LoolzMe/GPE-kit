@@ -49,7 +49,7 @@ class BHGPEResidualCalculator:
 
         rho = jnp.abs(psi) ** 2
         V_eff = phi_bh + phi_dm + rho
-        H_psi = T_psi + L_psi + V_eff * psi
+        H_psi = T_psi - L_psi + V_eff * psi
         residual = H_psi - mu * psi
         return residual, jnp.abs(residual)
 
@@ -76,7 +76,7 @@ def calc_energy_and_mu_fd(
     L_psi = _rotational_operator_symmetric(
         psi, omega, grid_X, grid_Y, dx, horizon_mask
     )
-    E_rot = jnp.sum(jnp.real(jnp.conj(psi) * L_psi)) * dx**3
+    E_rot = -jnp.sum(jnp.real(jnp.conj(psi) * L_psi)) * dx**3
 
     rho = jnp.abs(psi) ** 2
     norm = jnp.sum(rho) * dx**3
